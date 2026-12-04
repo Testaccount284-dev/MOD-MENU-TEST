@@ -2,19 +2,19 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// Toggles an in-world World Space Canvas beside the left VR hand.
-/// Attach this component to a scene object and assign the references in the Inspector.
+/// Shows a World Space Canvas directly on the assigned left-hand/controller anchor.
+/// Bind Toggle Menu Action to the left controller's X button (primaryButton).
 /// </summary>
 public sealed class HandMenuController : MonoBehaviour
 {
-    [Header("Input")]
+    [Header("Input — bind to LeftHand / primaryButton (X on Quest)")]
     [SerializeField] private InputActionReference toggleMenuAction;
 
     [Header("Hand and Menu")]
     [SerializeField] private Transform leftHand;
     [SerializeField] private GameObject menuRoot;
-    [SerializeField] private Vector3 localPosition = new Vector3(0.12f, 0.02f, 0.16f);
-    [SerializeField] private Vector3 localEulerAngles = new Vector3(0f, 0f, 0f);
+    [SerializeField] private Vector3 handLocalPosition = Vector3.zero;
+    [SerializeField] private Vector3 handLocalEulerAngles = Vector3.zero;
 
     [Header("Test Notification")]
     [SerializeField] private GameObject testNotification;
@@ -23,7 +23,11 @@ public sealed class HandMenuController : MonoBehaviour
 
     private void Awake()
     {
+        if (menuRoot != null && leftHand != null)
+            menuRoot.transform.SetParent(leftHand, false);
+
         SetMenuOpen(false);
+        UpdateMenuPose();
     }
 
     private void OnEnable()
@@ -46,13 +50,21 @@ public sealed class HandMenuController : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!isOpen || leftHand == null || menuRoot == null)
+        if (isOpen)
+            UpdateMenuPose();
+    }
+
+    private void UpdateMenuPose()
+    {
+        if (menuRoot == null || leftHand == null)
             return;
 
-        // Keep the panel positioned relative to the tracked left controller.
-        menuRoot.transform.SetPositionAndRotation(
-            leftHand.TransformPoint(localPosition),
-            leftHand.rotation * Quaternion.Euler(localEulerAngles));
+        // Parent and pose the menu in the hand's local space, not beside the hand.
+        if (menuRoot.transform.parent != leftHand)
+            menuRoot.transform.SetParent(leftHand, false);
+
+        menuRoot.transform.localPosition = handLocalPosition;
+        menuRoot.transform.localRotation = Quaternion.Euler(handLocalEulerAngles);
     }
 
     private void OnTogglePerformed(InputAction.CallbackContext context)
@@ -66,6 +78,9 @@ public sealed class HandMenuController : MonoBehaviour
 
         if (menuRoot != null)
             menuRoot.SetActive(isOpen);
+
+        if (isOpen)
+            UpdateMenuPose();
     }
 
     /// <summary>Wire a UI Button's OnClick event to this method.</summary>
